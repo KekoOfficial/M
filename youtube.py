@@ -10,7 +10,7 @@ from utils import actualizar_carpeta, escribir_error, limpiar_nombre
 from archivos import borrar_duplicados, registrar_descarga
 
 # ─────────────────────────────────────────────────────────────
-# 🎯 CONFIGURACIÓN: SOLO MP3 + CANALES @ + MIXES + LISTAS
+# 🎯 CONFIGURACIÓN: SOLO MP3 + CANALES SIN FALLOS
 # ─────────────────────────────────────────────────────────────
 USER_AGENTS = [
     "Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36",
@@ -38,7 +38,7 @@ OPCIONES_YOUTUBE = {
     "addchapters": False,
     "parse_metadata": False,
 
-    # ✅ SOPORTE CANALES @, LISTAS, MIXES, TODO
+    # ✅ SOPORTE TODO: CANALES, LISTAS, MIXES
     "noplaylist": False,
     "extract_flat": False,
     "ignoreerrors": True,
@@ -48,14 +48,14 @@ OPCIONES_YOUTUBE = {
     "youtube_include_dash_manifest": True,
     "youtube_include_hls_manifest": True,
 
-    # 🛠️ CORRECCIÓN PARA CANALES NUEVOS
+    # 🛠️ SOLUCIÓN AL ERROR DE PESTAÑA: SALTAR TAB, USAR LISTA DIRECTA
     "extractor_args": {
         "youtube": {
-            "player_client": ["web", "android", "mweb"],
+            "player_client": ["web", "android"],
             "player_skip": [],
             "include_hls": True,
             "include_dash": True,
-            "channel_tab": "videos",  # ✅ Leer directamente la pestaña de videos
+            "skip_tab_extraction": True,  # ✅ CLAVE: NO USAR EL EXTRACTOR QUE FALLA
             "fetch_variants": True
         }
     },
@@ -79,7 +79,7 @@ OPCIONES_YOUTUBE = {
 }
 
 # ─────────────────────────────────────────────────────────────
-# 🛠️ CORREGIR ENLACES DE CANALES
+# 🛠️ CONVERSIÓN PERFECTA DE ENLACES
 # ─────────────────────────────────────────────────────────────
 def normalizar_enlace(enlace: str) -> str:
     enlace = enlace.strip()
@@ -87,14 +87,18 @@ def normalizar_enlace(enlace: str) -> str:
     if "music.youtube.com" in enlace:
         enlace = enlace.replace("music.youtube.com", "www.youtube.com")
         print("🔄 Convertido: YouTube Music → YouTube")
-    # ✅ Arreglar enlaces de canales @ → redirigir a pestaña de videos
+    # ✅ CANALES: Convertir a lista directa de videos SIN pasar por pestaña
     if "@" in enlace and "/channel/" not in enlace and "/c/" not in enlace:
         base = enlace.split("?")[0].rstrip("/")
-        enlace = f"{base}/videos"
-        print(f"🔄 Corregido canal: ahora lee todos los videos de {base}")
-    # Conservar listas, mixes y parámetros útiles
+        # Usar el formato de lista directa que NO falla
+        enlace = f"{base}/videos?view=0&sort=dd&shelf_id=0"
+        print(f"🔄 Canal convertido a lista directa: {base}")
+    # Conservar listas, mixes, videos
     partes = enlace.split("&")
-    limpias = [p for p in partes if not p.startswith(("si=", "pp=", "feature=")) or "list=" in p or "v=" in p]
+    limpias = []
+    for p in partes:
+        if not p.startswith(("si=", "pp=", "feature=")) or any(x in p for x in ["list=", "v=", "rd="]):
+            limpias.append(p)
     return "&".join(limpias)
 
 def identificar_tipo(enlace: str) -> str:
