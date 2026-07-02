@@ -1,4 +1,3 @@
-import yt_dlp
 import requests
 import time
 import random
@@ -10,7 +9,7 @@ from config import (
 from utils import actualizar_carpeta, escribir_error, limpiar_nombre
 
 # ─────────────────────────────────────────────────────────────
-# 🎯 CONFIGURACIONES GENERALES
+# 🎯 CONFIGURACIÓN GENERAL
 # ─────────────────────────────────────────────────────────────
 USER_AGENTS = [
     "Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36",
@@ -18,125 +17,117 @@ USER_AGENTS = [
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/132.0.0.0 Safari/537.36"
 ]
 
-OPCIONES_NATIVAS = {
-    "format": "best[ext=mp4]/best",
-    "outtmpl": f"{CARPETA_TIKTOK}/%(id)s_%(title|Sin_titulo)s.%(ext)s",
-    "noplaylist": True,
-    "quiet": False,
-    "no_warnings": False,
-    "overwrites": False,
-    "retries": REINTENTOS,
-    "sleep_interval": ESPERA_ENTRE_PET,
-    "extractor_args": {
-        "tiktok": {
-            "download_without_watermark": True,
-            "use_web_api": True,
-            "skip_impersonation": True,
-            "impersonate": False
-        }
-    },
-    "http_headers": {
-        "User-Agent": random.choice(USER_AGENTS),
-        "Referer": "https://www.tiktok.com/"
-    }
-}
-
-OPCIONES_DIRECTAS = {
-    "format": "best[ext=mp4]/best",
-    "outtmpl": f"{CARPETA_TIKTOK}/%(title|Sin_titulo)s.%(ext)s",
-    "overwrites": False,
-    "retries": REINTENTOS,
-    "http_headers": {
-        "User-Agent": random.choice(USER_AGENTS)
-    }
-}
-
 # ─────────────────────────────────────────────────────────────
-# 🛠️ MÉTODO 1: MOTOR SSSTIK.IO (CORREGIDO)
+# 🛠️ PASO 1: RESOLVER ENLACES CORTOS
 # ─────────────────────────────────────────────────────────────
-def motor_ssstik(enlace: str) -> tuple[bool, str, str]:
-    try:
-        headers = {
-            "User-Agent": random.choice(USER_AGENTS),
-            "Referer": "https://ssstik.io/es",
-            "Origin": "https://ssstik.io",
-            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-            "X-Requested-With": "XMLHttpRequest"
-        }
-        datos = {"id": enlace.strip(), "locale": "es", "tt": ""}
-        resp = requests.post("https://ssstik.io/abc", data=datos, headers=headers, timeout=25)
-        resp.raise_for_status()
-        html = resp.text
-
-        # Buscar todos los enlaces MP4 válidos
-        enlaces = re.findall(r'href="(https?://[^"]+\.mp4[^"]*)"[^>]*>Descargar', html, re.I)
-        if not enlaces:
-            enlaces = re.findall(r'(https?://[^"\']+cdn[^"\']+\.mp4[^"\']*)', html, re.I)
-        if not enlaces:
-            return False, "", ""
-
-        # Extraer título
-        titulo = re.search(r'<p class="mt-3[^>]*>([^<]+)</p>', html)
-        titulo = limpiar_nombre(titulo.group(1).strip())[:60] if titulo else "Sin_titulo"
-
-        return True, enlaces[0], titulo
-    except Exception as e:
-        escribir_error(f"SSSTik falló: {str(e)[:60]}")
-        return False, "", ""
-
-# ─────────────────────────────────────────────────────────────
-# 🛠️ MÉTODO 2: RESOLVER ENLACES CORTOS
-# ─────────────────────────────────────────────────────────────
-def resolver_enlace(enlace: str) -> str:
-    if "vt.tiktok.com/" in enlace:
+def resolver_enlace_corto(enlace: str) -> str:
+    if "vt.tiktok.com/" in enlace or "vm.tiktok.com/" in enlace:
         try:
-            headers = {"User-Agent": random.choice(USER_AGENTS)}
-            resp = requests.head(enlace, headers=headers, allow_redirects=True, timeout=10)
-            return resp.url
+            h = {"User-Agent": random.choice(USER_AGENTS)}
+            r = requests.head(enlace, headers=h, allow_redirects=True, timeout=15)
+            return r.url
         except:
             return enlace
     return enlace
 
 # ─────────────────────────────────────────────────────────────
-# 🛠️ MÉTODO 3: RESPALDO NATIVO YT-DLP
+# 🛠️ MÉTODO A: MOTOR TIKCDN (SIN MARCA DE AGUA)
 # ─────────────────────────────────────────────────────────────
-def motor_nativo(enlace: str) -> tuple[bool, str]:
+def motor_tikcdn(enlace: str) -> tuple[bool, str, str]:
     try:
-        with yt_dlp.YoutubeDL(OPCIONES_NATIVAS) as ydl:
-            info = ydl.extract_info(enlace, download=True)
-        titulo = limpiar_nombre(info.get("title", "Sin_titulo"))[:60]
-        return True, f"✅ Listo: {titulo}"
+        api = "https://api.tikcdn.io/"
+        h = {
+            "User-Agent": random.choice(USER_AGENTS),
+            "Content-Type": "application/json"
+        }
+        datos = {"url": enlace}
+        resp = requests.post(api, json=datos, headers=h, timeout=20)
+        resp.raise_for_status()
+        res = resp.json()
+
+        if res.get("success") and res.get("video"):
+            mp4 = res["video"].get("url") or res["video"].get("hd") or res["video"].get("play")
+            titulo = limpiar_nombre(res.get("title", "Sin_titulo"))[:60]
+            return True, mp4, titulo
+        return False, "", ""
     except Exception as e:
-        escribir_error(f"Motor nativo falló: {str(e)[:60]}")
-        return False, f"❌ Fallo: {str(e)[:70]}"
+        escribir_error(f"TikCDN falló: {str(e)[:50]}")
+        return False, "", ""
 
 # ─────────────────────────────────────────────────────────────
-# 📥 FUNCIÓN PRINCIPAL (MOTOR DOBLE AUTOMÁTICO)
+# 🛠️ MÉTODO B: MOTOR SNAPTIK (RESPALDO SEGURO)
+# ─────────────────────────────────────────────────────────────
+def motor_snaptik(enlace: str) -> tuple[bool, str, str]:
+    try:
+        api = "https://snaptik.app/abc.php"
+        h = {
+            "User-Agent": random.choice(USER_AGENTS),
+            "Referer": "https://snaptik.app/",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "X-Requested-With": "XMLHttpRequest"
+        }
+        datos = {"url": enlace, "locale": "es"}
+        resp = requests.post(api, data=datos, headers=h, timeout=20)
+        resp.raise_for_status()
+        html = resp.text
+
+        mp4 = re.search(r'href="(https?://[^"]+\.mp4[^"]*)"[^>]*>Download', html, re.I)
+        if not mp4:
+            return False, "", ""
+        mp4_url = mp4.group(1)
+
+        titulo = re.search(r'<p class="mt-3[^>]*>([^<]+)</p>', html)
+        titulo = limpiar_nombre(titulo.group(1).strip())[:60] if titulo else "Sin_titulo"
+        return True, mp4_url, titulo
+    except Exception as e:
+        escribir_error(f"Snaptik falló: {str(e)[:50]}")
+        return False, "", ""
+
+# ─────────────────────────────────────────────────────────────
+# 🛠️ DESCARGA DIRECTA SIN YT-DLP (MÁS ESTABLE)
+# ─────────────────────────────────────────────────────────────
+def descargar_archivo_directo(enlace_mp4: str, nombre: str) -> tuple[bool, str]:
+    try:
+        ruta_salida = f"{CARPETA_TIKTOK}/{nombre}.mp4"
+        h = {"User-Agent": random.choice(USER_AGENTS)}
+        resp = requests.get(enlace_mp4, headers=h, stream=True, timeout=30)
+        resp.raise_for_status()
+
+        with open(ruta_salida, "wb") as f:
+            for trozo in resp.iter_content(chunk_size=8192):
+                if trozo:
+                    f.write(trozo)
+
+        actualizar_carpeta(CARPETA_TIKTOK)
+        return True, f"✅ TikTok listo: {nombre[:50]}"
+    except Exception as e:
+        escribir_error(f"Descarga fallida: {str(e)[:60]}")
+        return False, f"❌ No se pudo guardar: {str(e)[:70]}"
+
+# ─────────────────────────────────────────────────────────────
+# 📥 FUNCIÓN PRINCIPAL (MOTORES EN CADENA)
 # ─────────────────────────────────────────────────────────────
 def descargar_tiktok(enlace: str) -> tuple[bool, str]:
     enlace = enlace.strip()
-    if not re.match(r"^https?://(www\.)?(vt\.tiktok\.com|tiktok\.com|vm\.tiktok\.com)/", enlace):
-        return False, "❌ No es enlace de TikTok"
+    if not re.match(r"^https?://(www\.)?(vt\.|vm\.|)tiktok\.com/", enlace):
+        return False, "❌ No es enlace válido de TikTok"
 
-    enlace_ok = resolver_enlace(enlace)
-    print(f"\n🎬 Procesando: {enlace_ok[:70]}...")
+    enlace_ok = resolver_enlace_corto(enlace)
+    print(f"\n🎬 Procesando: {enlace_ok[:75]}...")
 
-    # PRIMERO INTENTAMOS CON SSSTik (SIN MARCA DE AGUA)
-    print("🔹 Probando motor SSSTik...")
-    ok, enlace_mp4, titulo = motor_ssstik(enlace_ok)
-    if ok and enlace_mp4:
-        try:
-            opts = OPCIONES_DIRECTAS.copy()
-            opts["outtmpl"] = f"{CARPETA_TIKTOK}/{titulo}.%(ext)s"
-            with yt_dlp.YoutubeDL(opts) as ydl:
-                ydl.download([enlace_mp4])
-            actualizar_carpeta(CARPETA_TIKTOK)
-            return True, f"✅ SSSTik: {titulo[:50]}"
-        except Exception as e:
-            escribir_error(f"Descarga directa falló: {str(e)[:50]}")
+    # Lista de motores en orden: si falla uno pasa al siguiente
+    motores = [
+        ("TikCDN", motor_tikcdn),
+        ("Snaptik", motor_snaptik)
+    ]
 
-    # SI FALLA, USAMOS MOTOR NATIVO CONFIGURADO
-    print("🔄 SSSTik no disponible → Usando motor nativo...")
-    ok, msg = motor_nativo(enlace_ok)
-    actualizar_carpeta(CARPETA_TIKTOK)
-    return ok, msg
+    for nombre_motor, funcion in motores:
+        print(f"🔹 Usando motor: {nombre_motor}...")
+        ok, mp4, titulo = funcion(enlace_ok)
+        if ok and mp4:
+            return descargar_archivo_directo(mp4, titulo)
+        time.sleep(2)
+
+    # Si todos fallan
+    escribir_error(f"Todos los motores fallaron para: {enlace_ok}")
+    return False, "❌ No se pudo obtener el video | Probá en unos minutos"
