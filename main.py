@@ -4,15 +4,25 @@ import os
 # Añadir el directorio raíz al path para que los imports funcionen
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from interfaces.consola import InterfazConsola
-from nucleo.validador_universal import ValidadorUniversal
-from nucleo.logger_pro import logger, console
-from nucleo.gestor_duplicados import GestorDuplicados
-from plataformas.youtube.videos import YouTubeDownloader
-from plataformas.youtube.canales_pro import CanalProDownloader
-from plataformas.tiktok.motor_tikwm import TikTokDownloader
-from plataformas.instagram.reels import InstagramDownloader
-from plataformas.facebook.videos import FacebookDownloader
+try:
+    from interfaces.consola import InterfazConsola
+    from nucleo.validador_universal import ValidadorUniversal
+    from nucleo.logger_pro import logger, console
+    from nucleo.gestor_duplicados import GestorDuplicados
+    from plataformas.youtube.videos import YouTubeDownloader
+    from plataformas.youtube.canales_pro import CanalProDownloader
+    from plataformas.tiktok.motor_tikwm import TikTokDownloader
+    from plataformas.instagram.reels import InstagramDownloader
+    from plataformas.facebook.videos import FacebookDownloader
+except ImportError as e:
+    print("\n" + "="*60)
+    print("❌ ERROR DE DEPENDENCIAS / DEPENDENCY ERROR")
+    print("="*60)
+    print(f"Falta una librería necesaria: {e}")
+    print("\nEjecute el siguiente comando para instalar todo:")
+    print("pip install -r requirements.txt")
+    print("="*60 + "\n")
+    sys.exit(1)
 
 def main():
     InterfazConsola.mostrar_banner()
