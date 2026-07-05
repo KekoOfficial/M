@@ -1,128 +1,70 @@
-#!/usr/bin/env python3
-# -*- coding: utf-8 -*-
-
 import sys
-import time
-from config import ARCHIVO_ESTADO, ARCHIVO_ERRORES
-from youtube import descargar_youtube
-from canalyt import descargar_canal
-from instagram import descargar_instagram
-from tiktok import descargar_tiktok
-from facebook import descargar_facebook
-from utils import limpiar_nombre
+import os
 
-# ─────────────────────────────────────────────────────────────
-# 🎨 TÍTULO Y MENÚ PRINCIPAL
-# ─────────────────────────────────────────────────────────────
-def mostrar_titulo():
-    print("=" * 60)
-    print("📥 𝗗𝗘𝗦𝗖𝗔𝗥𝗚𝗔𝗗𝗢𝗥 𝗠𝗨𝗟𝗧𝗜𝗥𝗘𝗗 | 𝗩𝗘𝗥𝗦𝗜Ó𝗡 𝗔𝗩𝗔𝗡𝗭𝗔𝗗𝗔")
-    print("🎵 YouTube/YT Music → Solo MP3 | 📺 Canales completos | 📸 IG/TikTok/FB → MP4")
-    print("=" * 60)
-    print()
+# Añadir el directorio raíz al path para que los imports funcionen
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-def mostrar_menu():
-    print("🔧 OPCIONES DISPONIBLES:")
-    print("  1. Pegar enlace directo (detección automática)")
-    print("  2. Salir del programa")
-    print()
-    print("💡 Soporta: Videos, Listas, Mixes, Canales (@usuario), Reels, Videos")
-    print("-" * 60)
+from interfaces.consola import InterfazConsola
+from nucleo.validador_universal import ValidadorUniversal
+from nucleo.logger_pro import logger, console
+from nucleo.gestor_duplicados import GestorDuplicados
+from plataformas.youtube.videos import YouTubeDownloader
+from plataformas.youtube.canales_pro import CanalProDownloader
+from plataformas.tiktok.motor_tikwm import TikTokDownloader
+from plataformas.instagram.reels import InstagramDownloader
+from plataformas.facebook.videos import FacebookDownloader
 
-# ─────────────────────────────────────────────────────────────
-# 🔍 DETECCIÓN AUTOMÁTICA DE PLATAFORMA Y TIPO
-# ─────────────────────────────────────────────────────────────
-def detectar_plataforma(enlace: str):
-    enlace = enlace.lower().strip()
-
-    # 📺 CANALES DE YOUTUBE (USAMOS EL ARCHIVO ESPECIAL)
-    if any(x in enlace for x in ["@youtube.com", "/channel/", "/c/", "/user/"]):
-        print("✅ Detectado: CANAL DE YOUTUBE")
-        return descargar_canal
-
-    # 🎵 TODO LO DEMÁS DE YOUTUBE
-    if any(x in enlace for x in ["youtube.com", "youtu.be", "music.youtube.com"]):
-        print("✅ Detectado: YouTube / YouTube Music")
-        return descargar_youtube
-
-    # 📸 INSTAGRAM
-    if "instagram.com" in enlace:
-        print("✅ Detectado: Instagram (Reel/Publicación)")
-        return descargar_instagram
-
-    # 🎬 TIKTOK
-    if "tiktok.com" in enlace or "vm.tiktok.com" in enlace:
-        print("✅ Detectado: TikTok")
-        return descargar_tiktok
-
-    # 👍 FACEBOOK
-    if "facebook.com" in enlace or "fb.watch" in enlace:
-        print("✅ Detectado: Facebook")
-        return descargar_facebook
-
-    return None
-
-# ─────────────────────────────────────────────────────────────
-# 📥 BUCLE PRINCIPAL DE DESCARGA
-# ─────────────────────────────────────────────────────────────
-def bucle_descargas():
-    pendientes = 0
-    exitosas = 0
-    fallidas = 0
+def main():
+    InterfazConsola.mostrar_banner()
+    gestor_duplicados = GestorDuplicados()
 
     while True:
-        enlace = input("\n🔗 Pegá enlace o escribí 'fin' para salir: \n> ").strip()
+        InterfazConsola.mostrar_menu()
+        entrada = InterfazConsola.pedir_enlace().strip()
 
-        if enlace.lower() in ["fin", "salir", "exit", "2"]:
+        if entrada.lower() in ['salir', '2', 'exit']:
+            logger.info("[warning]Saliendo del programa...[/warning]")
             break
 
-        if not enlace.startswith(("http://", "https://")):
-            print("⚠️ Ingresá un enlace válido (empieza por http/https)")
-            continue
+        plataforma = ValidadorUniversal.detectar_plataforma(entrada)
 
-        pendientes += 1
-        print(f"\n📥 Agregado | Pendientes: {pendientes}")
+        # 🛡️ Control de Duplicados (Uso de ID simplificado por URL o hash en versiones futuras)
+        if gestor_duplicados.existe(entrada):
+            logger.warning(f"[warning]⚠️ El enlace ya ha sido procesado anteriormente.[/warning]")
+            if console.input("[bold yellow]¿Desea descargar de nuevo? (s/n): [/bold yellow]").lower() != 's':
+                continue
 
-        funcion = detectar_plataforma(enlace)
-        if not funcion:
-            print("❌ Plataforma no soportada o enlace inválido")
-            fallidas += 1
-            continue
-
-        # Ejecutar descarga
-        ok, mensaje = funcion(enlace)
-        print(f"\n📌 {pendientes} → {mensaje}")
-
-        if ok:
-            exitosas += 1
+        if plataforma == "youtube":
+            if ValidadorUniversal.es_canal_youtube(entrada):
+                downloader = CanalProDownloader()
+            else:
+                downloader = YouTubeDownloader()
+        elif plataforma == "tiktok":
+            downloader = TikTokDownloader()
+        elif plataforma == "instagram":
+            downloader = InstagramDownloader()
+        elif plataforma == "facebook":
+            downloader = FacebookDownloader()
         else:
-            fallidas += 1
+            logger.error("[error]Plataforma no soportada o enlace inválido[/error]")
+            continue
 
-        # Espera corta entre descargas
-        time.sleep(1)
+        try:
+            with console.status(f"[bold green]Descargando de {plataforma.capitalize()}...[/bold green]"):
+                ok, mensaje = downloader.descargar(entrada)
 
-    # ─────────────────────────────────────────────────────────────
-    # 📊 RESUMEN FINAL
-    # ─────────────────────────────────────────────────────────────
-    print("\n" + "=" * 60)
-    print("📊 RESUMEN DE LA SESIÓN")
-    print(f"🔗 Total procesados: {pendientes}")
-    print(f"✅ Exitosos: {exitosas}")
-    print(f"❌ Fallidos: {fallidas}")
-    print("=" * 60)
-    print("\n👋 ¡Listo! Cerrando programa...")
+            if ok:
+                console.print(f"\n[bold green]✅ Éxito:[/bold green] {mensaje}")
+                gestor_duplicados.registrar(entrada, mensaje, plataforma)
+            else:
+                console.print(f"\n[bold red]❌ Error:[/bold red] {mensaje}")
+        except KeyboardInterrupt:
+            logger.warning("\n[warning]Descarga cancelada por el usuario[/warning]")
+        except Exception as e:
+            logger.error(f"[error]Fallo crítico: {e}[/error]")
 
-# ─────────────────────────────────────────────────────────────
-# 🚀 INICIO DEL PROGRAMA
-# ─────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     try:
-        mostrar_titulo()
-        mostrar_menu()
-        bucle_descargas()
+        main()
     except KeyboardInterrupt:
-        print("\n\n⚠️ Programa detenido por el usuario")
-        sys.exit(0)
-    except Exception as e:
-        print(f"\n❌ Error grave en el programa: {str(e)[:100]}")
-        sys.exit(1)
+        logger.info("\n[warning]Programa cerrado.[/warning]")
