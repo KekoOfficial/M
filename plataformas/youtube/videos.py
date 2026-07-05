@@ -5,6 +5,7 @@ from configuracion.base import CARPETA_MUSICA, USER_AGENTS
 from configuracion.limites import MAX_CONEXIONES_YOUTUBE, MAX_REINTENTOS_RED
 from configuracion.formatos import CALIDAD_AUDIO_YOUTUBE
 from nucleo.logger_pro import logger
+from nucleo.gestor_velocidad import gestor_velocidad
 
 class YouTubeDownloader:
     def __init__(self):
@@ -13,7 +14,7 @@ class YouTubeDownloader:
 
     def obtener_opciones(self):
         return {
-            'format': 'bestaudio/best',
+            'format': 'bestaudio[ext=m4a]/bestaudio/best',
             'outtmpl': os.path.join(self.output_dir, '%(title)s.%(ext)s'),
             'postprocessors': [{
                 'key': 'FFmpegExtractAudio',
@@ -27,6 +28,8 @@ class YouTubeDownloader:
             'concurrent_fragments': MAX_CONEXIONES_YOUTUBE,
             'retries': MAX_REINTENTOS_RED,
             'user_agent': random.choice(USER_AGENTS),
+            'buffersize': 1024 * 1024,
+            'external_downloader': 'builtin', # O aria2c si estuviera disponible
             'extractor_args': {
                 'youtube': {
                     'skip_tab_extraction': True,
@@ -36,15 +39,14 @@ class YouTubeDownloader:
         }
 
     def descargar(self, url):
-        logger.info(f"[info]Iniciando descarga YouTube (MP3): {url}[/info]")
+        gestor_velocidad.optimizar_descarga("youtube")
+        logger.info(f"[info]Iniciando YouTube: {url[:45]}...[/info]")
         try:
             with yt_dlp.YoutubeDL(self.obtener_opciones()) as ydl:
                 info = ydl.extract_info(url, download=True)
                 if info:
-                    titulo = info.get('title', 'Desconocido')
-                    logger.info(f"[success]✅ Descargado: {titulo}[/success]")
+                    titulo = info.get('title', 'Lista' if 'entries' in info else 'Audio')
                     return True, titulo
-                return False, "No se pudo obtener información"
+                return False, "Error al extraer info"
         except Exception as e:
-            logger.error(f"[error]Error en YouTube: {str(e)}[/error]")
             return False, str(e)

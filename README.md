@@ -13,6 +13,7 @@
 - 📸 **Instagram:** Reels y publicaciones en MP4 (Motor SSSInstagram).
 - 👍 **Facebook:** Videos y Reels en máxima calidad MP4.
 - 🎨 **Interfaz de Consola:** Diseño visual moderno con paneles, tablas y barras de estado (Rich).
+- ⚡ **Modo Extreme Speed:** Descarga paralela multihilo, sesiones persistentes y caché de rutas (15 min) para una velocidad máxima.
 - 🧠 **Arquitectura M-PRO:** Estructura modular que separa configuración, núcleo, plataformas y procesadores.
 
 ## 📁 Estructura del Proyecto

@@ -10,6 +10,7 @@ CARPETA_VIDEOS = os.path.join(CARPETA_SALIDA, "Videos")
 RUTA_DB = os.path.join(RAIZ_PROYECTO, "almacenamiento", "db", "descargas.db")
 RUTA_LOGS = os.path.join(RAIZ_PROYECTO, "almacenamiento", "errores", "errores.log")
 RUTA_CACHE = os.path.join(RAIZ_PROYECTO, "almacenamiento", "cache")
+RUTA_CACHE_ENLACES = os.path.join(RUTA_CACHE, "enlaces_directos.json")
 
 # 🆔 IDENTIDAD DINÁMICA (User-Agents)
 USER_AGENTS = [

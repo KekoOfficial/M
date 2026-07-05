@@ -1,7 +1,8 @@
 import sys
 import os
+import time
 
-# Añadir el directorio raíz al path para que los imports funcionen
+# Añadir el directorio raíz al path
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 try:
@@ -9,72 +10,48 @@ try:
     from nucleo.validador_universal import ValidadorUniversal
     from nucleo.logger_pro import logger, console
     from nucleo.gestor_duplicados import GestorDuplicados
-    from plataformas.youtube.videos import YouTubeDownloader
-    from plataformas.youtube.canales_pro import CanalProDownloader
-    from plataformas.tiktok.motor_tikwm import TikTokDownloader
-    from plataformas.instagram.reels import InstagramDownloader
-    from plataformas.facebook.videos import FacebookDownloader
+    from nucleo.gestor_cola import GestorCola
+    from configuracion.limites import MAX_CONEXIONES_SIMULTANEAS
 except ImportError as e:
-    print("\n" + "="*60)
-    print("❌ ERROR DE DEPENDENCIAS / DEPENDENCY ERROR")
-    print("="*60)
-    print(f"Falta una librería necesaria: {e}")
-    print("\nEjecute el siguiente comando para instalar todo:")
-    print("pip install -r requirements.txt")
-    print("="*60 + "\n")
+    print(f"❌ Error de dependencias: {e}")
     sys.exit(1)
 
 def main():
     InterfazConsola.mostrar_banner()
+    console.print("[bold cyan]🚀 MODO EXTREME SPEED ACTIVADO[/bold cyan]")
+    console.print(f"[dim]Hilos de descarga: {MAX_CONEXIONES_SIMULTANEAS} | Caché de rutas: Activa | Descarga paralela: Activa[/dim]\n")
+
     gestor_duplicados = GestorDuplicados()
+    gestor_cola = GestorCola(gestor_duplicados)
 
     while True:
         InterfazConsola.mostrar_menu()
+
+        if gestor_cola.pendientes > 0:
+            console.print(f"[bold yellow]⏳ DESCARGAS EN COLA: {gestor_cola.pendientes}[/bold yellow]")
+
         entrada = InterfazConsola.pedir_enlace().strip()
 
         if entrada.lower() in ['salir', '2', 'exit']:
-            logger.info("[warning]Saliendo del programa...[/warning]")
+            if gestor_cola.pendientes > 0:
+                if input("⚠️ Hay descargas en curso. ¿Salir de todos modos? (s/n): ").lower() != 's':
+                    continue
             break
 
-        plataforma = ValidadorUniversal.detectar_plataforma(entrada)
-
-        # 🛡️ Control de Duplicados (Uso de ID simplificado por URL o hash en versiones futuras)
-        if gestor_duplicados.existe(entrada):
-            logger.warning(f"[warning]⚠️ El enlace ya ha sido procesado anteriormente.[/warning]")
-            if console.input("[bold yellow]¿Desea descargar de nuevo? (s/n): [/bold yellow]").lower() != 's':
-                continue
-
-        if plataforma == "youtube":
-            if ValidadorUniversal.es_canal_youtube(entrada):
-                downloader = CanalProDownloader()
-            else:
-                downloader = YouTubeDownloader()
-        elif plataforma == "tiktok":
-            downloader = TikTokDownloader()
-        elif plataforma == "instagram":
-            downloader = InstagramDownloader()
-        elif plataforma == "facebook":
-            downloader = FacebookDownloader()
-        else:
-            logger.error("[error]Plataforma no soportada o enlace inválido[/error]")
+        if not entrada.startswith("http"):
+            logger.error("[error]Enlace inválido.[/error]")
             continue
 
-        try:
-            with console.status(f"[bold green]Descargando de {plataforma.capitalize()}...[/bold green]"):
-                ok, mensaje = downloader.descargar(entrada)
+        # Agregar a la cola y seguir pidiendo enlaces sin esperar
+        if gestor_cola.agregar_tarea(entrada):
+            console.print("[bold green]📥 ¡Enlace agregado! El sistema lo descargará a máxima velocidad.[/bold green]")
 
-            if ok:
-                console.print(f"\n[bold green]✅ Éxito:[/bold green] {mensaje}")
-                gestor_duplicados.registrar(entrada, mensaje, plataforma)
-            else:
-                console.print(f"\n[bold red]❌ Error:[/bold red] {mensaje}")
-        except KeyboardInterrupt:
-            logger.warning("\n[warning]Descarga cancelada por el usuario[/warning]")
-        except Exception as e:
-            logger.error(f"[error]Fallo crítico: {e}[/error]")
+        time.sleep(0.1)
 
 if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        logger.info("\n[warning]Programa cerrado.[/warning]")
+        pass
+    finally:
+        logger.info("\n[warning]Cerrando sistema M-PRO...[/warning]")
