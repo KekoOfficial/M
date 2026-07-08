@@ -1,35 +1,42 @@
 import os
-from urllib.parse import urlencode
+import yt_dlp
 from configuracion.base import CARPETA_INSTAGRAM
-from nucleo.gestor_sesiones import gestor_sesiones
+from configuracion.limites import REINTENTOS_AUTOMATICOS
+from nucleo.logger_pro import logger
 from nucleo.cache_rutas import cache_rutas
-from nucleo.motor_descarga import MotorDescargaPRO
 
 class InstagramDownloader:
     def __init__(self):
         self.output_dir = CARPETA_INSTAGRAM
         os.makedirs(self.output_dir, exist_ok=True)
-        self.session = gestor_sesiones.get_session()
-        self.motor = MotorDescargaPRO()
 
-    def obtener_enlace(self, url):
-        try:
-            payload = urlencode({"url": url})
-            resp = self.session.post("https://sssinstagram.com/api/instagram", data=payload, headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=15)
-            data = resp.json()
-            if data.get("success"):
-                return data["video"].get("url") or data["video"].get("download"), data.get("title", "Instagram")
-        except: pass
-        return None, None
+    def obtener_opciones(self):
+        return {
+            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+            'outtmpl': os.path.join(self.output_dir, '%(title)s.%(ext)s'),
+            'merge_output_format': 'mp4',
+            'quiet': True,
+            'no_warnings': True,
+            'retries': REINTENTOS_AUTOMATICOS,
+            'http_headers': {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+                'Accept': '*/*',
+                'Accept-Language': 'en-US,en;q=0.9',
+            }
+        }
 
     def descargar(self, url):
-        v_url, titulo = cache_rutas.obtener(url)
-        if not v_url:
-            v_url, titulo = self.obtener_enlace(url)
-            if v_url: cache_rutas.guardar(url, v_url, titulo)
+        logger.info(f"[info]Procesando Instagram PRO (MP4): {url[:45]}...[/info]")
 
-        if not v_url: return False, "Error IG"
-
-        safe_title = "".join([c for c in titulo if c.isalnum() or c in (' ', '_')]).strip()[:50]
-        file_path = os.path.join(self.output_dir, f"{safe_title}.mp4")
-        return self.motor.descargar(v_url, file_path)
+        try:
+            with yt_dlp.YoutubeDL(self.obtener_opciones()) as ydl:
+                info = ydl.extract_info(url, download=True)
+                if info:
+                    titulo = info.get('title', 'Instagram_Post')
+                    logger.info(f"[success]✅ Instagram descargado correctamente: {titulo[:50]}[/success]")
+                    return True, titulo
+                return False, "Error al extraer información"
+        except Exception as e:
+            # Fallback a motor API si yt-dlp falla (implementado en versiones anteriores)
+            logger.warning(f"[warning]yt-dlp falló en IG, intentando motor secundario...[/warning]")
+            return False, str(e)

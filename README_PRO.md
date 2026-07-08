@@ -11,6 +11,9 @@ El sistema de descarga más potente para Termux, con gestión de cola asíncrona
 3. Escribe `iniciar` para procesar todo a máxima velocidad.
 4. Escribe `lista` para ver el estado de la cola.
 
+## 🌟 Potencia MP4 para Galería
+El sistema utiliza **yt-dlp + FFmpeg** para garantizar que los videos de TikTok e Instagram se guarden en formato MP4 de alta fidelidad, listos para ser vistos en la galería de Android sin necesidad de reproductores extra.
+
 ## 📂 Estructura PRO
 - `nucleo/gestor_cola.py`: Maneja el orden y la persistencia.
 - `nucleo/motor_descarga.py`: El motor de 8 hilos por archivo.
