@@ -1,47 +1,48 @@
-# 🚀 M-PRO: Descargador Multired Profesional
+# 📥 M-PRO Downloader
 
-![Versión](https://img.shields.io/badge/Versión-PRO--v3.0-magenta)
-![Plataformas](https://img.shields.io/badge/Plataformas-YouTube%20|%20TikTok%20|%20IG%20|%20FB-blue)
-![Optimización](https://img.shields.io/badge/Optimización-Termux%20|%20Android-green)
+An advanced multi-platform downloader optimized for Termux and PC.
 
-**M-PRO** es la evolución definitiva del descargador multired. Reconstruido desde cero con una arquitectura modular avanzada para garantizar velocidad, estabilidad y una experiencia de usuario de "Top Tier".
-
-## 🌟 Características Principales
-
-- 🎵 **YouTube & Music:** Extracción exclusiva de audio **MP3 a 320kbps** con soporte para canales completos y listas.
-- 🎬 **TikTok:** Descargas en MP4 de alta calidad **sin marca de agua** (Motor TikWM).
-- 📸 **Instagram:** Reels y publicaciones en MP4 (Motor SSSInstagram).
-- 👍 **Facebook:** Videos y Reels en máxima calidad MP4.
-- 🎨 **Interfaz de Consola:** Diseño visual moderno con paneles, tablas y barras de estado (Rich).
-- 🧠 **Arquitectura M-PRO:** Estructura modular que separa configuración, núcleo, plataformas y procesadores.
-
-## 📁 Estructura del Proyecto
+## 📁 Project Structure
 
 ```text
-M-PRO/
-├── configuracion/    # Cerebro central (límites, formatos, rutas)
-├── nucleo/           # Motor base (logging, validación, duplicados)
-├── plataformas/      # Módulos independientes por red social
-├── procesadores/     # Transformación de audio/video y organización
-├── interfaces/       # UI profesional de consola
-└── salida/           # Carpeta final de descargas (Música/Videos)
+M-PRO-Downloader/
+│
+├── run.py                 # Starts the application
+├── config.py              # Configuration & Paths
+├── requirements.txt       # Python dependencies
+├── README.md              # Documentation
+│
+├── core/
+│   ├── detector.py        # Identifies platforms (YouTube, TikTok, Instagram, Facebook, Generic)
+│   ├── downloader.py      # Initiates downloads via platform-specific engines
+│   └── queue.py           # Multi-threaded download task queue
+│
+├── engines/
+│   ├── youtube.py         # YouTube and YouTube Music → MP3
+│   ├── tiktok.py          # TikTok → MP4
+│   ├── instagram.py       # Instagram → MP4
+│   ├── facebook.py        # Facebook → MP4
+│   └── generic.py         # Other platforms → MP4
+│
+└── downloads/
+    ├── MP4/
+    ├── MP3/
+    └── Temp/
 ```
 
-## 🛠️ Instalación en Termux
+## 🚀 Features
 
+- **Platform Detection:** Paste any supported link and the system detects the platform automatically.
+- **Async Queue:** If a download is already in progress, the link goes straight into the queue and starts automatically when previous downloads finish.
+- **Watermark-Free Media:** Implements highly robust dual-engines for TikTok (TikWM with `yt-dlp` fallback) and Instagram (SSSInstagram with `yt-dlp` fallback).
+- **MP3 & MP4 Separation:** Clean division of output folders under the `downloads/` directory.
+
+## 🛠️ Usage
+
+Simply execute:
 ```bash
-# ⚡ Actualizar sistema
-pkg update && pkg upgrade -y
-
-# 📦 Instalar dependencias
-pkg install python ffmpeg -y
-pip install -r requirements.txt
-
-# 🚀 Iniciar
-python main.py
+python run.py
 ```
-
-## 📜 Requisitos
-- Python 3.8+
-- FFmpeg (para conversión de audio)
-- Conexión a Internet
+And paste your link!
+To check queue status, type `cola` or `status`.
+To quit, type `salir` or `exit`.
